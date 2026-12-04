@@ -419,7 +419,15 @@ final class Workspace: NSView, NSSplitViewDelegate {
         withoutRelayoutAnimation {
             applySplitWeights()
         }
-        flushPendingTerminalThaws()
+        // Not inline: AppKit lays out the split and pane subtrees *after*
+        // this method returns, and that pass still moves terminals through
+        // intermediate sizes (in the field 129×54 → 129×1 → 129×54 within
+        // 26 ms). Thawed here, those sizes reached the PTY, and Claude Code,
+        // redrawing for a 1-row screen, was left showing only its status
+        // line. Thaw on the next turn, after the pass has settled.
+        DispatchQueue.main.async { [weak self] in
+            self?.flushPendingTerminalThaws()
+        }
     }
 
     /// Drain every outstanding freeze token: each pending thaw releases one
@@ -428,6 +436,10 @@ final class Workspace: NSView, NSSplitViewDelegate {
     /// SIGWINCH to the PTY instead of the burst of intermediate ones AppKit
     /// generates while NSSplitView reparents arranged subviews.
     private func flushPendingTerminalThaws() {
+        // Settle any layout still pending (the deferred split weights, the
+        // split and pane subtrees) while the terminals are frozen, so the
+        // thaw below carries only final sizes.
+        if pendingTerminalThaws > 0 { layoutSubtreeIfNeeded() }
         while pendingTerminalThaws > 0 {
             pendingTerminalThaws -= 1
             for pane in panes {

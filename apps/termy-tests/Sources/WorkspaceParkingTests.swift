@@ -76,6 +76,50 @@ final class WorkspaceParkingTests: XCTestCase {
         XCTAssertEqual(size(of: beta).rows, alone.rows)
     }
 
+    /// Applying split weights moves one divider at a time, so a pane passes
+    /// through intermediate sizes (in the field: 129×54 → 129×1 → 129×54
+    /// within 26 ms). When `installRootSplit`'s async thaw ran before the
+    /// deferred `layout()` pass, those sizes reached the PTY, and Claude Code,
+    /// redrawing for a 1-row screen, was left showing only its status line.
+    /// Each switch may report a pane's final size, never a passing one.
+    func test_filterSwitch_reportsOnlyFinalGridSizes() throws {
+        let dir = try makeProjectDir("alpha")
+        let top = workspace.addPane(cwd: dir)
+        let middle = workspace.addPane(cwd: dir, splitAxis: .row)
+        let bottom = workspace.addPane(cwd: dir, splitAxis: .row)
+        let other = workspace.addPane(cwd: try makeProjectDir("beta"))
+        let stacked = [top, middle, bottom]
+        workspace.filter = .project(top.projectId)
+        settle()
+
+        var reports: [ObjectIdentifier: [String]] = [:]
+        for pane in stacked {
+            let id = ObjectIdentifier(pane)
+            let previous = pane.terminal.onGridSizeChanged
+            pane.terminal.onGridSizeChanged = { cols, rows in
+                reports[id, default: []].append("\(cols)x\(rows)")
+                previous?(cols, rows)
+            }
+        }
+
+        for filter in [WorkspaceFilter.all, .project(other.projectId), .all, .project(top.projectId)] {
+            reports = [:]
+            workspace.filter = filter
+            // The async thaw first, then the deferred layout pass — the order
+            // that let intermediate sizes through.
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            settle()
+            for pane in stacked {
+                let final = size(of: pane)
+                let seen = reports[ObjectIdentifier(pane)] ?? []
+                XCTAssertLessThanOrEqual(seen.count, 1, "\(filter): \(seen)")
+                for report in seen {
+                    XCTAssertEqual(report, "\(final.cols)x\(final.rows)", "\(filter): \(seen)")
+                }
+            }
+        }
+    }
+
     /// A hidden pane is parked at the frame it had on screen, under the
     /// pane now shown there. Clicking the shown pane must not reach the
     /// hidden one: its click handler would focus it and switch the filter

@@ -144,10 +144,26 @@ final class TermyTerminalView: LocalProcessTerminalView {
             // it to the PTY) once the transaction thaws. Skipping super here
             // also skips processSizeChange — that's the whole point.
             pendingSizeWhileFrozen = newSize
+            // The frame itself still follows, through NSView's own
+            // implementation so SwiftTerm's grid stays put. AppKit skips
+            // `setFrame:` when the layout engine's rect equals the current
+            // frame; with the frame held at its pre-freeze size, a pane
+            // squeezed and restored within one layout pass (129×54 → 129×1 →
+            // 129×54) never got the restoring call, the thaw applied the
+            // squeezed size, and the next pass restored it — a SIGWINCH pair
+            // that left Claude Code showing only its status line.
+            Self.nsViewSetFrameSize(self, #selector(NSView.setFrameSize(_:)), newSize)
             return
         }
         applyFrameSize(newSize)
     }
+
+    /// `-[NSView setFrameSize:]` itself, bypassing SwiftTerm's override (which
+    /// resizes the grid and, for a local pane, the PTY).
+    private static let nsViewSetFrameSize: @convention(c) (NSView, Selector, NSSize) -> Void = {
+        let imp = class_getMethodImplementation(NSView.self, #selector(NSView.setFrameSize(_:)))
+        return unsafeBitCast(imp, to: (@convention(c) (NSView, Selector, NSSize) -> Void).self)
+    }()
 
     private var lastReportedGrid: (cols: Int, rows: Int)?
 
