@@ -6,6 +6,14 @@ extracts the matching section into the Sparkle appcast `<description>`.
 
 ## Unreleased
 
+## 0.3.13 — 2026-12-04
+
+- Switching projects in the title bar no longer leaves Claude Code showing
+  only its status line. While termy rearranged stacked panes, a pane could
+  briefly shrink to a single row, and that size reached the program running
+  in it; Claude Code redrew for the one-row screen and stayed that way. Each
+  pane now gets only its final size once the switch settles.
+
 ## 0.3.12 — 2026-11-22
 
 - With ten or more projects in the title bar, you can now jump to project 10
