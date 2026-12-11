@@ -6,6 +6,14 @@ extracts the matching section into the Sparkle appcast `<description>`.
 
 ## Unreleased
 
+## 0.3.14 — 2026-12-11
+
+- Cmd+click now opens `.txt` files in a preview window, the way it already
+  did for Markdown, PDF, and image paths. The text is shown exactly as
+  written in a monospaced font, with long lines wrapped to the window, and
+  the preview updates live when the file changes. Dropping a `.txt` file on
+  a Markdown preview window opens it too.
+
 ## 0.3.13 — 2026-12-04
 
 - Switching projects in the title bar no longer leaves Claude Code showing
