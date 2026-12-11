@@ -70,11 +70,11 @@ final class MarkdownPreviewWebViewTests: XCTestCase {
     // MARK: previewFiles(in:isRegularFile:)
 
     func test_previewFiles_keepsExistingPreviewFilesOnly() {
-        let existing: Set<String> = ["/proj/a.md", "/proj/b.txt", "/proj/c d.markdown"]
+        let existing: Set<String> = ["/proj/a.md", "/proj/b.zip", "/proj/c d.markdown"]
         let result = MarkdownPreviewWebView.previewFiles(
             in: [
                 URL(fileURLWithPath: "/proj/a.md"),
-                URL(fileURLWithPath: "/proj/b.txt"),
+                URL(fileURLWithPath: "/proj/b.zip"),
                 URL(fileURLWithPath: "/proj/missing.md"),
                 URL(fileURLWithPath: "/proj/c d.markdown"),
                 URL(string: "https://example.com/README.md")!,
@@ -92,7 +92,7 @@ final class MarkdownPreviewWebViewTests: XCTestCase {
             in: [
                 URL(fileURLWithPath: "/proj/a.md"),
                 URL(fileURLWithPath: "/proj/b.pdf"),
-                URL(fileURLWithPath: "/proj/c.txt"),
+                URL(fileURLWithPath: "/proj/c.zip"),
             ],
             isRegularFile: { _ in true }
         )
@@ -104,7 +104,7 @@ final class MarkdownPreviewWebViewTests: XCTestCase {
 
     func test_previewFiles_includesImages() {
         let result = MarkdownPreviewWebView.previewFiles(
-            in: [URL(fileURLWithPath: "/proj/a.png"), URL(fileURLWithPath: "/proj/c.txt")],
+            in: [URL(fileURLWithPath: "/proj/a.png"), URL(fileURLWithPath: "/proj/c.zip")],
             isRegularFile: { _ in true }
         )
         XCTAssertEqual(result, [URL(fileURLWithPath: "/proj/a.png").resolvingSymlinksInPath()])
@@ -126,7 +126,7 @@ final class MarkdownPreviewWebViewTests: XCTestCase {
     }
 
     func test_droppingOnlyNonMarkdownFilesIsRefused() throws {
-        let file = try makeFile("notes.txt")
+        let file = try makeFile("notes.zip")
         let webView = makeWebView()
         var opened: [URL] = []
         webView.onDropPreviewFiles = { opened += $0 }
@@ -139,7 +139,7 @@ final class MarkdownPreviewWebViewTests: XCTestCase {
 
     func test_mixedDropOpensOnlyTheMarkdownFiles() throws {
         let markdown = try makeFile("plan.md")
-        let text = try makeFile("log.txt")
+        let text = try makeFile("log.zip")
         let webView = makeWebView()
         var opened: [URL] = []
         webView.onDropPreviewFiles = { opened += $0 }

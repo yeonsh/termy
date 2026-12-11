@@ -32,6 +32,21 @@ final class MarkdownHTMLRendererTests: XCTestCase {
         XCTAssertTrue(body("`상태`\n").contains("<code>상태</code>"))
     }
 
+    func test_plainTextIsShownAsWrittenNotParsed() {
+        let html = MarkdownHTMLRenderer.document(
+            markdown: "# not a heading\n<script>x()</script> *a*\n│ 상태 │\n",
+            title: "notes.txt",
+            plainText: true
+        )
+        XCTAssertFalse(html.contains("<h1"), html)
+        XCTAssertFalse(html.contains("<em>"), html)
+        XCTAssertFalse(html.contains("<script>"), html)
+        XCTAssertTrue(html.contains(
+            "<pre class=\"plain-text\"><code># not a heading\n&lt;script&gt;x()&lt;/script&gt; *a*\n"
+            + "<span class=\"c1\">│</span> <span class=\"c2\">상</span><span class=\"c2\">태</span> "
+            + "<span class=\"c1\">│</span>\n</code></pre>"), html)
+    }
+
     func test_rawHTMLIsShownAsText() {
         let html = body("<script>alert(1)</script>\n\n<div onclick=\"x()\">hi</div>\n\nsee <b>bold</b>\n")
         XCTAssertFalse(html.contains("<script"), html)

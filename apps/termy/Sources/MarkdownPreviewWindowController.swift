@@ -1,6 +1,6 @@
 // MarkdownPreviewWindowController.swift
 //
-// One window per previewed markdown file (PreviewManager keeps the
+// One window per previewed markdown or text file (PreviewManager keeps the
 // one-per-file rule). The file is agent-written, so the WKWebView runs with
 // page JavaScript off and every navigation is decided here: our own loads
 // go through, links leave for the browser or open another preview, nothing
@@ -124,7 +124,8 @@ final class MarkdownPreviewWindowController: NSWindowController, NSWindowDelegat
         let html = MarkdownHTMLRenderer.document(
             markdown: markdown,
             title: fileURL.lastPathComponent,
-            banner: banner
+            banner: banner,
+            plainText: PreviewKind(fileURL: fileURL) == .text
         )
         renderGeneration += 1
         let generation = renderGeneration

@@ -1,6 +1,6 @@
 // PreviewLinkResolver.swift
 //
-// Decides whether a Cmd+clicked terminal link names a markdown, PDF or image file
+// Decides whether a Cmd+clicked terminal link names a markdown, text, PDF or image file
 // termy should preview, and which file on disk that is. SwiftTerm hands over
 // the raw matched text — `docs/x.md`, `./x.pdf:12`, `file:///…/x.md`, often
 // with prose punctuation or the rest of a Korean sentence (`x.md에 저장했습니다.`)
@@ -20,7 +20,7 @@ enum PreviewLinkResolution: Equatable {
 }
 
 enum PreviewLinkResolver {
-    static let extensions: Set<String> = Set(["md", "markdown", "pdf"]).union(PreviewKind.imageExtensions)
+    static let extensions: Set<String> = Set(["md", "markdown", "txt", "pdf"]).union(PreviewKind.imageExtensions)
 
     /// Cuts a path after the first extension not followed by a file-name
     /// character; built from `extensions` so the two never drift apart.
@@ -276,6 +276,8 @@ enum PreviewLinkResolver {
 /// Which preview window a file opens in, by extension.
 enum PreviewKind: Equatable {
     case markdown
+    /// Plain text: shown as-is in the markdown preview window.
+    case text
     case pdf
     case image
 
@@ -287,6 +289,7 @@ enum PreviewKind: Equatable {
         let ext = fileURL.pathExtension.lowercased()
         switch ext {
         case "md", "markdown": self = .markdown
+        case "txt": self = .text
         case "pdf": self = .pdf
         case _ where Self.imageExtensions.contains(ext): self = .image
         default: return nil

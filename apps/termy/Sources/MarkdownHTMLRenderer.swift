@@ -12,8 +12,9 @@ import Markdown
 
 enum MarkdownHTMLRenderer {
     /// Complete HTML document for the preview web view. `banner`, when set,
-    /// is shown above the body (e.g. the file was deleted).
-    static func document(markdown: String, title: String, banner: String? = nil) -> String {
+    /// is shown above the body (e.g. the file was deleted). `plainText`
+    /// shows `markdown` as-is instead of parsing it (a `.txt` file).
+    static func document(markdown: String, title: String, banner: String? = nil, plainText: Bool = false) -> String {
         var html = """
         <!doctype html>
         <html><head>
@@ -28,7 +29,7 @@ enum MarkdownHTMLRenderer {
         if let banner {
             html += "<div class=\"preview-banner\">\(escape(banner))</div>\n"
         }
-        html += body(markdown: markdown)
+        html += plainText ? body(plainText: markdown) : body(markdown: markdown)
         html += "</main></body></html>\n"
         return html
     }
@@ -38,6 +39,12 @@ enum MarkdownHTMLRenderer {
         var writer = MarkdownHTMLWriter()
         writer.visit(Document(parsing: markdown))
         return writer.result
+    }
+
+    /// HTML for a plain-text body: every character as written, line breaks
+    /// and ASCII-art alignment kept the way a code block keeps them.
+    static func body(plainText: String) -> String {
+        "<pre class=\"plain-text\"><code>\(MarkdownHTMLWriter.cellAligned(plainText))</code></pre>\n"
     }
 
     /// Escapes the five HTML-significant characters; safe for text content

@@ -10,7 +10,7 @@
 // consumed only when we actually open a URL; otherwise it propagates
 // normally so selection, mouse-reporting, etc. keep working.
 //
-// Cmd+click on a markdown, PDF or image file path (`docs/spec.md`, `./x.pdf:12`, …) opens
+// Cmd+click on a markdown, text, PDF or image file path (`docs/spec.md`, `./x.pdf:12`, …) opens
 // it in a preview window instead: `linkClickAction` resolves the path
 // against the pane's cwd candidates and the Pane opens the preview.
 

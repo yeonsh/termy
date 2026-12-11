@@ -1,6 +1,6 @@
 // PreviewManager.swift
 //
-// One preview window per markdown, PDF or image file. Cmd+clicking a file that's
+// One preview window per markdown, text, PDF or image file. Cmd+clicking a file that's
 // already open brings its window forward instead of stacking another; files
 // are keyed by their symlink-resolved standard path, so `./docs/x.md` and an
 // absolute path to the same file share a window.
@@ -50,7 +50,7 @@ final class PreviewManager {
         let fileURL = URL(fileURLWithPath: key)
         let controller: any PreviewWindowController
         switch PreviewKind(fileURL: fileURL) {
-        case .markdown: controller = MarkdownPreviewWindowController(fileURL: fileURL, defaults: defaults)
+        case .markdown, .text: controller = MarkdownPreviewWindowController(fileURL: fileURL, defaults: defaults)
         case .pdf: controller = PDFPreviewWindowController(fileURL: fileURL, defaults: defaults)
         case .image: controller = ImagePreviewWindowController(fileURL: fileURL, defaults: defaults)
         case nil: return nil

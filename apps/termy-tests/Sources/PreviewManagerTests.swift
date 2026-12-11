@@ -164,8 +164,13 @@ final class PreviewManagerTests: XCTestCase {
         XCTAssertTrue(PreviewManager.isPreviewWindow(controller.window))
     }
 
+    func test_openingTextFileShowsMarkdownWindow() throws {
+        let controller = try XCTUnwrap(manager.open(try makeFile("notes.txt")))
+        XCTAssertTrue(controller is MarkdownPreviewWindowController)
+    }
+
     func test_unknownKindOpensNothing() throws {
-        XCTAssertNil(manager.open(try makeFile("notes.txt")))
+        XCTAssertNil(manager.open(try makeFile("notes.zip")))
         XCTAssertTrue(manager.controllers.isEmpty)
     }
 

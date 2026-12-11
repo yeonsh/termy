@@ -58,6 +58,8 @@ enum MarkdownPreviewStyle {
     del { color: var(--muted); }
     .image-alt { color: var(--muted); font-style: italic; }
     .raw-html { white-space: pre-wrap; color: var(--muted); }
+    pre.plain-text { padding: 0; overflow: visible; background: transparent; border-radius: 0; }
+    pre.plain-text code { white-space: pre-wrap; }
     .preview-banner {
       margin: 0 0 24px; padding: 10px 14px;
       background: var(--banner-bg); border: 1px solid var(--banner-border); border-radius: 6px;

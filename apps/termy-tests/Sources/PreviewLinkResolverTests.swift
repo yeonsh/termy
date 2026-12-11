@@ -91,7 +91,7 @@ final class PreviewLinkResolverTests: XCTestCase {
         XCTAssertEqual(resolve("docs/a.md.bak", existing: []), .notPreviewable)
         XCTAssertEqual(resolve("README.md.bak", existing: []), .notPreviewable)
         XCTAssertEqual(resolve("docs/a.mdx", existing: ["/proj/docs/a.mdx"]), .notPreviewable)
-        XCTAssertEqual(resolve("docs/a.md-old/b.txt", existing: []), .notPreviewable)
+        XCTAssertEqual(resolve("docs/a.md-old/b.zip", existing: []), .notPreviewable)
     }
 
     func test_pdfPaths() {
@@ -197,7 +197,9 @@ final class PreviewLinkResolverTests: XCTestCase {
         XCTAssertEqual(PreviewKind(fileURL: URL(fileURLWithPath: "/x/a.md")), .markdown)
         XCTAssertEqual(PreviewKind(fileURL: URL(fileURLWithPath: "/x/b.MARKDOWN")), .markdown)
         XCTAssertEqual(PreviewKind(fileURL: URL(fileURLWithPath: "/x/c.Pdf")), .pdf)
-        XCTAssertNil(PreviewKind(fileURL: URL(fileURLWithPath: "/x/d.txt")))
+        XCTAssertEqual(PreviewKind(fileURL: URL(fileURLWithPath: "/x/d.txt")), .text)
+        XCTAssertEqual(PreviewKind(fileURL: URL(fileURLWithPath: "/x/e.TXT")), .text)
+        XCTAssertNil(PreviewKind(fileURL: URL(fileURLWithPath: "/x/f.zip")))
         XCTAssertNil(PreviewKind(fileURL: URL(fileURLWithPath: "/x/Makefile")))
     }
 
@@ -288,7 +290,7 @@ final class PreviewLinkResolverTests: XCTestCase {
     }
 
     func test_resolveCutOff_onlyPreviewableRegularFiles() {
-        XCTAssertNil(resolveCutOff("docs/a", following: " (1).txt", listing: ["/proj/docs": ["a (1).txt"]]))
+        XCTAssertNil(resolveCutOff("docs/a", following: " (1).zip", listing: ["/proj/docs": ["a (1).zip"]]))
         // Listed but not a regular file (a folder named like one).
         XCTAssertNil(resolveCutOff("docs/a", following: " (1).pdf", listing: ["/proj/docs": ["a (1).pdf"]], existing: []))
     }
@@ -375,6 +377,17 @@ final class PreviewLinkResolverTests: XCTestCase {
         for name in ["a.png", "a.JPG", "a.jpeg", "a.gif", "a.webp", "a.heic", "a.heif", "a.avif", "a.tif", "a.tiff", "a.bmp", "a.svg"] {
             XCTAssertEqual(PreviewKind(fileURL: URL(fileURLWithPath: "/x/" + name)), .image, name)
         }
-        XCTAssertNil(PreviewKind(fileURL: URL(fileURLWithPath: "/x/a.txt")))
+        XCTAssertNil(PreviewKind(fileURL: URL(fileURLWithPath: "/x/a.zip")))
+    }
+
+    func test_textFiles() {
+        let existing: Set<String> = ["/proj/notes.txt", "/proj/logs/run.TXT"]
+        XCTAssertEqual(resolve("notes.txt", existing: existing), file("/proj/notes.txt"))
+        XCTAssertEqual(resolve("`./notes.txt:12`", existing: existing), file("/proj/notes.txt"))
+        XCTAssertEqual(resolve("logs/run.TXT", existing: existing), file("/proj/logs/run.TXT"))
+        XCTAssertEqual(resolve("notes.txt에 저장했습니다.", existing: existing), file("/proj/notes.txt"))
+        XCTAssertEqual(resolve("https://example.com/robots.txt", existing: existing), .notPreviewable)
+        XCTAssertEqual(resolve("notes.txt.bak", existing: existing), .notPreviewable)
+        XCTAssertEqual(resolve("none.txt", existing: existing), .missing)
     }
 }

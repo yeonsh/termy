@@ -116,9 +116,9 @@ owning window forward and focuses the right pane.
 
 ## Files, rendered
 
-<kbd>⌘</kbd>-click a Markdown, PDF, or image path in any pane — a spec an
-agent just wrote, a plan, a generated report, a screenshot — and termy opens
-it in its own preview window. Drop a Markdown, PDF, or image file on a
+<kbd>⌘</kbd>-click a Markdown, text, PDF, or image path in any pane — a spec
+an agent just wrote, a plan, a generated report, a screenshot — and termy opens
+it in its own preview window. Drop a Markdown, text, PDF, or image file on a
 Markdown preview window to do the same. Previews follow your light or dark
 appearance and update live as the agent writes. PDF and image links inside a
 Markdown preview, and `file://` links to either, open there too — even when
@@ -128,6 +128,8 @@ the filename has spaces or parentheses.
   on GitHub. When an agent edits the file, the preview updates in place and
   keeps your scroll position. <kbd>⌘</kbd><kbd>W</kbd> closes the preview
   without touching your panes.
+- **Plain text, live.** `.txt` files open in the same window, shown exactly as
+  written in a monospaced font, with long lines wrapped to the window.
 - **PDF, live.** Open a PDF path the same way. A regenerated file updates the
   preview while keeping the page and zoom you were reading; a half-written
   file leaves the previous version on screen.
