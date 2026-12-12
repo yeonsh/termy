@@ -192,6 +192,7 @@ final class TermyTerminalView: LocalProcessTerminalView {
     public override init(frame: CGRect) {
         super.init(frame: frame)
         terminal.changeScrollback(Self.scrollbackLines)
+        notifyUpdateChanges = true
         lastReportedGrid = (terminal.cols, terminal.rows)
         installLinkClickMonitor()
         installSelectionClearMonitor()
@@ -205,6 +206,7 @@ final class TermyTerminalView: LocalProcessTerminalView {
     public required init?(coder: NSCoder) {
         super.init(coder: coder)
         terminal.changeScrollback(Self.scrollbackLines)
+        notifyUpdateChanges = true
         installLinkClickMonitor()
         installSelectionClearMonitor()
         installControlKeyRetargetMonitor()
@@ -1104,35 +1106,36 @@ final class TermyTerminalView: LocalProcessTerminalView {
         afterOutput()
     }
 
-    // Codex can leave solid cells in the gaps of a table until a selection
-    // repaints it. Repaint the affected band once after a burst of multi-row
-    // updates. Single-row cursor/spinner updates must not postpone that paint.
-    private(set) var pendingRepaint: NSRect = .null
-    private var repaintWork: DispatchWorkItem?
+    // CharData.Null is a mutable global. Get a default cell from a new line instead.
+    private static let blankCell = BufferLine(cols: 1)[0]
 
-    private func scheduleTableRepaint() {
-        if let range = terminal.getUpdateRange(), range.startY < range.endY {
-            let height = getOptimalFrameSize().height / CGFloat(max(terminal.rows, 1))
-            let band = NSRect(x: 0, y: bounds.maxY - CGFloat(range.endY + 1) * height,
-                              width: bounds.width, height: CGFloat(range.endY - range.startY + 1) * height)
-            pendingRepaint = pendingRepaint.union(band.intersection(bounds))
-            repaintWork?.cancel()
-            repaintWork = nil
+    // SwiftTerm 1.20 stores a wide glyph's trailing cell with width zero
+    // and an inverted background. When a TUI overwrites the glyph but skips
+    // a space with a cursor move, that cell paints a solid block. Writing
+    // into the other half leaves a wide glyph hiding the new character.
+    // Check only the changed rows before SwiftTerm paints each frame.
+    override func rangeChanged(source: TerminalView, startY: Int, endY: Int) {
+        let last = min(endY, terminal.rows - 1)
+        guard startY <= last else { return }
+        for row in startY...last {
+            guard let line = terminal.getLine(row: row) else { continue }
+            var col = 0
+            while col < line.count {
+                switch line.getWidth(index: col) {
+                case 2 where col + 1 < line.count && line.getWidth(index: col + 1) == 0:
+                    col += 2
+                    continue
+                case 0, 2:
+                    line[col] = Self.blankCell
+                default:
+                    break
+                }
+                col += 1
+            }
         }
-        guard !pendingRepaint.isEmpty, repaintWork == nil, !terminal.synchronizedOutputActive else { return }
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.repaintWork = nil
-            guard !self.terminal.synchronizedOutputActive else { return }
-            self.setNeedsDisplay(self.pendingRepaint)
-            self.pendingRepaint = .null
-        }
-        repaintWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.120, execute: work)
     }
 
     private func afterOutput() {
-        scheduleTableRepaint()
         onOutput?()
 
         // Liveness ping: revert POSSIBLY_WAITING → THINKING while PTY is

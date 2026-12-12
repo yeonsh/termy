@@ -88,6 +88,32 @@ final class HcPaneBackendIntegrationTests: XCTestCase {
         // foreground는 hc가 1초에 두 번쯤 읽으므로 막 뜬 terminal에서는 아직 null일 수 있다.
     }
 
+    /// A live diff skips a blank where the previous frame had the second half
+    /// of a wide character. A fresh attach gets a snapshot of the same screen.
+    func testWideCharacterOverwriteMatchesFreshAttach() async throws {
+        let manager = try makeManager()
+        let paneId = UUID().uuidString
+        let (first, live) = makeBackend(manager, paneId: paneId)
+        first.start()
+        try await waitUntil(5, "attached") { first.connectionState == .attached }
+        live.send(txt: "printf '\\033[2J\\033[H한글\\rA\\033[CB!\\n'\r")
+        try await waitUntil(5, "live update") {
+            live.terminal.getCharacter(col: 3, row: 0) == "!" && live.terminal.getUpdateRange() == nil
+        }
+        let address = try XCTUnwrap(first.address)
+        let liveGap = try XCTUnwrap(live.terminal.getCharData(col: 1, row: 0))
+        first.detach()
+
+        let (second, snapshot) = makeBackend(manager, paneId: paneId)
+        second.start()
+        try await waitUntil(5, "snapshot") { snapshot.terminal.getCharacter(col: 3, row: 0) == "!" }
+        XCTAssertEqual(second.address, address)
+        let snapshotGap = try XCTUnwrap(snapshot.terminal.getCharData(col: 1, row: 0))
+        XCTAssertEqual(snapshotGap.attribute.bg, .defaultColor)
+        XCTAssertEqual(liveGap.attribute.bg, snapshotGap.attribute.bg)
+        XCTAssertEqual(liveGap.width, snapshotGap.width)
+    }
+
     func testStartReattachesExistingTerminal() async throws {
         let manager = try makeManager()
         let paneId = UUID().uuidString

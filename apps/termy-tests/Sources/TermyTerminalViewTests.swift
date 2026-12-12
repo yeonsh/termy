@@ -6,30 +6,56 @@ import SwiftTerm
 
 final class TermyTerminalViewTests: XCTestCase {
     @MainActor
-    func testTableRepaintsAfterIncrementalDisplayHasConsumedTheUpdate() async throws {
+    func testCodexTableGapsUseDefaultBackgroundAfterWideCharacterOverwrite() throws {
         let view = TermyTerminalView(frame: NSRect(x: 0, y: 0, width: 520, height: 180))
         view.font = try XCTUnwrap(NSFont(name: "D2Codingligature", size: 15) ?? NSFont(name: "Menlo", size: 15))
         view.nativeBackgroundColor = .white
         view.nativeForegroundColor = .black
-        view.feed(text: "\u{1b}[?25l\u{1b}[7m" + String(repeating: " ", count: 48) + "\u{1b}[0m")
-        view.terminal.clearUpdateRange()
-        view.receiveRemote(Array("\u{1b}[?2026h\r$autopilot      기획부터 구현, 검증까지 자동 수행\r\n".utf8)[...])
-        view.receiveRemote(Array("$ultraqa        테스트 및 오류 수정 반복\r\n$cancel         실행 중인 작업 모드 종료\u{1b}[?2026l".utf8)[...])
-        // Simulate an incremental paint that consumed SwiftTerm's dirty rows
-        // but left stale pixels in the backing store.
-        view.terminal.clearUpdateRange()
-        let rowHeight = view.getOptimalFrameSize().height / CGFloat(view.terminal.rows)
-        XCTAssertEqual(view.pendingRepaint, NSRect(x: 0, y: view.bounds.maxY - 3 * rowHeight,
-                                                   width: view.bounds.width, height: 3 * rowHeight))
-        try await Task.sleep(for: .milliseconds(250))
-        XCTAssertTrue(view.pendingRepaint.isNull)
-        XCTAssertFalse(view.selectionActive)
+        // A response to input can be painted synchronously inside feed().
+        view.remoteInput = { _ in }
+        view.send(txt: "\r")
+        // The previous row has wide glyphs straddling both future spaces.
+        view.receiveRemote(Array("\u{1b}[?25l 이전내용입니다".utf8)[...])
+        view.receiveRemote(Array("\u{1b}[?2026h\r기획부터\u{1b}[1C구현,\u{1b}[1C검증까지 자동 수행\u{1b}[?2026l".utf8)[...])
+
+        let row = try XCTUnwrap(view.terminal.getLine(row: 0))
+        let text = row.translateToString(trimRight: true, skipNullCellsFollowingWide: true)
+        XCTAssertEqual(text.replacingOccurrences(of: "\u{0}", with: " "), "기획부터 구현, 검증까지 자동 수행")
         let rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: rep)
         let scale = CGFloat(rep.pixelsWide) / view.bounds.width
-        let x = Int(24.5 * Self.cellWidth(of: view) * scale)
-        let pixel = try XCTUnwrap(rep.colorAt(x: x, y: Int(8 * scale))?.usingColorSpace(.deviceRGB))
-        XCTAssertTrue(pixel.alphaComponent == 0 || pixel.redComponent > 0.95)
+        for column in [8, 14] {
+            XCTAssertEqual(row[column].width, 1)
+            XCTAssertEqual(row[column].attribute.bg, .defaultColor)
+            let x = Int((CGFloat(column) + 0.5) * Self.cellWidth(of: view) * scale)
+            let pixel = try XCTUnwrap(rep.colorAt(x: x, y: Int(8 * scale))?.usingColorSpace(.deviceRGB))
+            XCTAssertTrue(pixel.alphaComponent == 0 || pixel.redComponent > 0.95, "column \(column)")
+        }
+    }
+
+    @MainActor
+    func testPartialOverwritePreservesIntactGlyphsAndStyledSpaces() async throws {
+        let view = TermyTerminalView(frame: NSRect(x: 0, y: 0, width: 400, height: 180))
+        // Overwrite the right half of 한 and the left half of 글 in a single
+        // ASCII run. Keep the rest of the row, including two dark spaces.
+        view.dataReceived(slice: Array("\u{1b}[?2026h한글끝🙂\u{1b}[7m \u{1b}[0;40m \u{1b}[0m".utf8)[...])
+        view.dataReceived(slice: Array("\r\u{1b}[CAX\u{1b}[?2026l".utf8)[...])
+        let deadline = ContinuousClock.now + .seconds(2)
+        while view.terminal.getUpdateRange() != nil {
+            guard ContinuousClock.now < deadline else { return XCTFail("No display update") }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        let row = try XCTUnwrap(view.terminal.getLine(row: 0))
+        XCTAssertFalse(row.hasContent(index: 0))
+        XCTAssertEqual(row[1].getCharacter(), "A")
+        XCTAssertEqual(row[2].getCharacter(), "X")
+        XCTAssertFalse(row.hasContent(index: 3))
+        XCTAssertEqual(view.terminal.getCharacter(col: 4, row: 0), "끝")
+        XCTAssertEqual(view.terminal.getCharacter(col: 6, row: 0), "🙂")
+        XCTAssertEqual((4...7).map { row[$0].width }, [2, 0, 2, 0])
+        XCTAssertTrue(row[8].attribute.style.contains(.inverse))
+        XCTAssertEqual(row[9].attribute.bg, .ansi256(code: 0))
     }
 
     /// Korean IME commit: composed Hangul syllable must bypass SwiftTerm's
