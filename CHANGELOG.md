@@ -6,6 +6,12 @@ extracts the matching section into the Sparkle appcast `<description>`.
 
 ## Unreleased
 
+## 0.3.15 — 2026-12-12
+
+- To reduce dark blocks in the spaces between words and columns in Codex
+  tables, termy now repaints the affected rows once after a burst of
+  multi-line output.
+
 ## 0.3.14 — 2026-12-11
 
 - Cmd+click now opens `.txt` files in a preview window, the way it already
