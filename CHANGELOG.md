@@ -6,6 +6,13 @@ extracts the matching section into the Sparkle appcast `<description>`.
 
 ## Unreleased
 
+## 0.3.16 — 2026-12-12
+
+- Fixed dark blocks in the spaces between words and columns in Codex
+  tables. They appeared when Codex overwrote only half of a two-column
+  character, such as a Korean syllable. This fix applies to both local
+  and herdr-core panes.
+
 ## 0.3.15 — 2026-12-12
 
 - To reduce dark blocks in the spaces between words and columns in Codex
