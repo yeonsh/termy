@@ -5,6 +5,33 @@ import Carbon.HIToolbox
 import SwiftTerm
 
 final class TermyTerminalViewTests: XCTestCase {
+    @MainActor
+    func testTableRepaintsAfterIncrementalDisplayHasConsumedTheUpdate() async throws {
+        let view = TermyTerminalView(frame: NSRect(x: 0, y: 0, width: 520, height: 180))
+        view.font = try XCTUnwrap(NSFont(name: "D2Codingligature", size: 15) ?? NSFont(name: "Menlo", size: 15))
+        view.nativeBackgroundColor = .white
+        view.nativeForegroundColor = .black
+        view.feed(text: "\u{1b}[?25l\u{1b}[7m" + String(repeating: " ", count: 48) + "\u{1b}[0m")
+        view.terminal.clearUpdateRange()
+        view.receiveRemote(Array("\u{1b}[?2026h\r$autopilot      기획부터 구현, 검증까지 자동 수행\r\n".utf8)[...])
+        view.receiveRemote(Array("$ultraqa        테스트 및 오류 수정 반복\r\n$cancel         실행 중인 작업 모드 종료\u{1b}[?2026l".utf8)[...])
+        // Simulate an incremental paint that consumed SwiftTerm's dirty rows
+        // but left stale pixels in the backing store.
+        view.terminal.clearUpdateRange()
+        let rowHeight = view.getOptimalFrameSize().height / CGFloat(view.terminal.rows)
+        XCTAssertEqual(view.pendingRepaint, NSRect(x: 0, y: view.bounds.maxY - 3 * rowHeight,
+                                                   width: view.bounds.width, height: 3 * rowHeight))
+        try await Task.sleep(for: .milliseconds(250))
+        XCTAssertTrue(view.pendingRepaint.isNull)
+        XCTAssertFalse(view.selectionActive)
+        let rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: rep)
+        let scale = CGFloat(rep.pixelsWide) / view.bounds.width
+        let x = Int(24.5 * Self.cellWidth(of: view) * scale)
+        let pixel = try XCTUnwrap(rep.colorAt(x: x, y: Int(8 * scale))?.usingColorSpace(.deviceRGB))
+        XCTAssertTrue(pixel.alphaComponent == 0 || pixel.redComponent > 0.95)
+    }
+
     /// Korean IME commit: composed Hangul syllable must bypass SwiftTerm's
     /// kitty encoder, which would otherwise emit the triggering key's jamo
     /// (ㄱ, ㅇ, ...) instead of the composed syllable.

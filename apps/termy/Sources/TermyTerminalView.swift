@@ -1104,7 +1104,35 @@ final class TermyTerminalView: LocalProcessTerminalView {
         afterOutput()
     }
 
+    // Codex can leave solid cells in the gaps of a table until a selection
+    // repaints it. Repaint the affected band once after a burst of multi-row
+    // updates. Single-row cursor/spinner updates must not postpone that paint.
+    private(set) var pendingRepaint: NSRect = .null
+    private var repaintWork: DispatchWorkItem?
+
+    private func scheduleTableRepaint() {
+        if let range = terminal.getUpdateRange(), range.startY < range.endY {
+            let height = getOptimalFrameSize().height / CGFloat(max(terminal.rows, 1))
+            let band = NSRect(x: 0, y: bounds.maxY - CGFloat(range.endY + 1) * height,
+                              width: bounds.width, height: CGFloat(range.endY - range.startY + 1) * height)
+            pendingRepaint = pendingRepaint.union(band.intersection(bounds))
+            repaintWork?.cancel()
+            repaintWork = nil
+        }
+        guard !pendingRepaint.isEmpty, repaintWork == nil, !terminal.synchronizedOutputActive else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.repaintWork = nil
+            guard !self.terminal.synchronizedOutputActive else { return }
+            self.setNeedsDisplay(self.pendingRepaint)
+            self.pendingRepaint = .null
+        }
+        repaintWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.120, execute: work)
+    }
+
     private func afterOutput() {
+        scheduleTableRepaint()
         onOutput?()
 
         // Liveness ping: revert POSSIBLY_WAITING → THINKING while PTY is
