@@ -75,12 +75,13 @@ echo "==> publish appcast to Pages repo at $PAGES"
 cp "$APPCAST" "$PAGES/appcast.xml"
 
 echo "==> rewrite hero download CTA to v${VERSION} in index.html / index.ko.html"
+DMG_MB="$(( ($(stat -f %z "$DMG") + 500000) / 1000000 ))"
 for f in "$PAGES/index.html" "$PAGES/index.ko.html"; do
     sed -i '' -E \
         -e "s|releases/download/v[0-9]+\.[0-9]+\.[0-9]+/termy-[0-9]+\.[0-9]+\.[0-9]+\.dmg|releases/download/v${VERSION}/termy-${VERSION}.dmg|g" \
-        -e "s|Download v[0-9]+\.[0-9]+\.[0-9]+ \(3 MB DMG\)|Download v${VERSION} (3 MB DMG)|g" \
+        -e "s|Download v[0-9]+\.[0-9]+\.[0-9]+ \([0-9]+ MB DMG\)|Download v${VERSION} (${DMG_MB} MB DMG)|g" \
         "$f"
-    if ! grep -q "termy-${VERSION}\.dmg" "$f" || ! grep -q "Download v${VERSION} (3 MB DMG)" "$f"; then
+    if ! grep -q "termy-${VERSION}\.dmg" "$f" || ! grep -Fq "Download v${VERSION} (${DMG_MB} MB DMG)" "$f"; then
         echo "publish.sh: version rewrite failed in $f — pattern not found" >&2
         exit 1
     fi

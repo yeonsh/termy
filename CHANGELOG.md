@@ -6,6 +6,14 @@ extracts the matching section into the Sparkle appcast `<description>`.
 
 ## Unreleased
 
+## 0.3.17 — 2026-12-15
+
+- Fixed Codex notifications that showed another project's name and opened
+  the wrong pane when several sessions shared a background server. If
+  multiple panes share a folder and termy can't identify the session, it
+  skips the alert. To keep those sessions separate, start each with
+  `codex --no-daemon`.
+
 ## 0.3.16 — 2026-12-12
 
 - Fixed dark blocks in the spaces between words and columns in Codex
