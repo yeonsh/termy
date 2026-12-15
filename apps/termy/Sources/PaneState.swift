@@ -97,7 +97,7 @@ enum WaitSource: String, Sendable, Codable {
 /// Immutable snapshot of everything HookDaemon tracks for one pane.
 struct PaneSnapshot: Sendable, Codable {
     let paneId: String
-    let projectId: String?
+    var projectId: String?
     var state: PaneState
     var needsAttention: Bool
     var notificationReason: String?     // "permission" | "idle" | "mcp_elicit" | "ask_user_question", or a raw Claude notification type (e.g. "auth_success"), or nil
@@ -321,6 +321,11 @@ enum PaneStateMachine {
         }
         if let cwd = event.meta.cwd {
             next.lastCwd = cwd
+            // A synthetic start may have created this snapshot before the
+            // first routed hook, using the shell's original project.
+            if event.agentKind == .codex, let project = event.projectId {
+                next.projectId = project
+            }
         }
 
         switch event.event {

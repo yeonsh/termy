@@ -74,6 +74,10 @@ final class AgentResumeFlagsTests: XCTestCase {
         )
     }
 
+    func test_codex_preservesPaneScopedHooksAfterRelaunch() {
+        XCTAssertEqual(codex(["codex", "--no-daemon", "resume", "old"]), ["--no-daemon"])
+    }
+
     func test_codex_fullAutoIsNotCarried() {
         // Not accepted by codex-cli 0.160.1's `codex resume`.
         XCTAssertEqual(codex(["codex", "--full-auto"]), [])

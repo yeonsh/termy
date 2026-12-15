@@ -49,7 +49,7 @@ actor ForegroundProcessWatcher {
         /// each tick reads that value as "detected".
         enum Source {
             case pty(masterFd: Int32, shellPid: pid_t)
-            case pushed(AgentKind?)
+            case pushed(AgentKind?, localCwd: String?)
         }
 
         var source: Source
@@ -92,20 +92,35 @@ actor ForegroundProcessWatcher {
 
     /// hc pane: no PTY to poll. `updatePushed` supplies what each tick sees.
     func registerPushed(paneId: String, projectId: String?) {
-        entries[paneId] = Entry(source: .pushed(nil), projectId: projectId, lastDetected: nil)
+        entries[paneId] = Entry(source: .pushed(nil, localCwd: nil), projectId: projectId, lastDetected: nil)
     }
 
     /// Latest agent classification from an hc `foreground` event. The next
     /// tick turns a change into the same synthetic events and Codex
     /// reconcile a local pane gets. Ignored for unknown or local panes.
-    func updatePushed(paneId: String, agent: AgentKind?) {
+    func updatePushed(paneId: String, agent: AgentKind?, localCwd: String?) {
         guard var entry = entries[paneId], case .pushed = entry.source else { return }
-        entry.source = .pushed(agent)
+        entry.source = .pushed(agent, localCwd: localCwd)
         entries[paneId] = entry
     }
 
     func unregister(paneId: String) {
         entries.removeValue(forKey: paneId)
+    }
+
+    /// The shared Codex server inherits one shell's environment for every
+    /// client. Only a local foreground Codex can own a hook on our socket.
+    func codexWorkingDirectories() -> [String: String] {
+        entries.compactMapValues { entry in
+            switch entry.source {
+            case .pushed(let agent, let cwd):
+                return agent == .codex ? cwd : nil
+            case .pty(let fd, let shell):
+                guard let pid = Self.foregroundProcessGroupLeader(masterFd: fd, shellPid: shell),
+                      Self.agentKind(pid: pid) == .codex else { return nil }
+                return Self.processCwd(pid: pid)
+            }
+        }
     }
 
     // MARK: - Polling
@@ -149,7 +164,7 @@ actor ForegroundProcessWatcher {
         switch source {
         case .pty(let masterFd, let shellPid):
             return currentForegroundAgent(masterFd: masterFd, shellPid: shellPid)
-        case .pushed(let agent):
+        case .pushed(let agent, _):
             return agent
         }
     }
@@ -158,13 +173,14 @@ actor ForegroundProcessWatcher {
     /// classify it. Returns `nil` for the shell prompt, for unknown binaries
     /// (vim, less, etc.), and on syscall failure.
     private func currentForegroundAgent(masterFd: Int32, shellPid: pid_t) -> AgentKind? {
-        guard let pid = Self.foregroundProcessGroupLeader(masterFd: masterFd, shellPid: shellPid),
-              let name = Self.processName(pid: pid)
+        guard let pid = Self.foregroundProcessGroupLeader(masterFd: masterFd, shellPid: shellPid)
         else { return nil }
-        return Self.classifyAgent(
-            processName: name,
-            arguments: Self.processArguments(pid: pid) ?? []
-        )
+        return Self.agentKind(pid: pid)
+    }
+
+    private static func agentKind(pid: pid_t) -> AgentKind? {
+        guard let name = processName(pid: pid) else { return nil }
+        return classifyAgent(processName: name, arguments: processArguments(pid: pid) ?? [])
     }
 
     /// PID of the PTY's foreground process-group leader, or nil when the

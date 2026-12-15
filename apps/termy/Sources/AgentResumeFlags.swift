@@ -38,6 +38,7 @@ enum AgentResumeFlags {
     /// Checked against `codex resume --help` (codex-cli 0.160.1). `-p` is
     /// `--profile` here, unlike claude's `-p` / `--print`.
     private static let codex: [String: Arity] = [
+        "--no-daemon": .none,
         "--approve-for-me": .none,
         "--dangerously-bypass-approvals-and-sandbox": .none,
         "-m": .one, "--model": .one,

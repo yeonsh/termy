@@ -494,11 +494,12 @@ final class Pane: NSView, LocalProcessTerminalViewDelegate {
             ForegroundProcessWatcher.classifyAgent(processName: $0.name ?? "", arguments: $0.argv ?? [])
         }
         let paneId = self.paneId
-        enqueueWatcherCall {
-            await ForegroundProcessWatcher.shared.updatePushed(paneId: paneId, agent: agent)
-        }
         if let cwd = foreground?.cwd, !cwd.isEmpty {
             applyReportedCwd(cwd)
+        }
+        let localCwd = isRemote ? nil : currentCwd
+        enqueueWatcherCall {
+            await ForegroundProcessWatcher.shared.updatePushed(paneId: paneId, agent: agent, localCwd: localCwd)
         }
     }
 

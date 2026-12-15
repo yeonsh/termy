@@ -113,14 +113,14 @@ actor HookDaemon {
 
     // MARK: - Init
 
-    init() {
+    init(journalURL: URL? = nil) {
         let uid = getuid()
         self.socketPath = "/tmp/termy-\(uid).sock"
 
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let dir = appSupport.appendingPathComponent("termy", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        self.journalURL = dir.appendingPathComponent("events.jsonl")
+        self.journalURL = journalURL ?? dir.appendingPathComponent("events.jsonl")
 
         var continuation: AsyncStream<DaemonUpdate>.Continuation!
         self.updateStream = AsyncStream<DaemonUpdate> { continuation = $0 }
@@ -132,7 +132,7 @@ actor HookDaemon {
     /// production path goes through `start()`; tests skip that and drive
     /// the actor directly.
     static func testInstance() -> HookDaemon {
-        HookDaemon()
+        HookDaemon(journalURL: URL(fileURLWithPath: "/dev/null"))
     }
 
     /// Test seam — set or replace a pane's snapshot and return it. Used by
@@ -456,14 +456,47 @@ actor HookDaemon {
 
     // MARK: - Event ingestion
 
-    private func decodeAndIngest(_ data: Data) async {
+    func decodeAndIngest(_ data: Data, watcher: ForegroundProcessWatcher = .shared) async {
         let decoder = JSONDecoder()
         do {
-            let event = try decoder.decode(HookEvent.self, from: data)
+            var event = try decoder.decode(HookEvent.self, from: data)
+            // Synthetic session edges bypass this path. A terminal-attached
+            // Codex runs its own hooks and already has a reliable pane ID.
+            if event.agentKind == .codex, event.paneId?.isEmpty == false {
+                if event.codexParentHasTTY != true {
+                    let directories = await watcher.codexWorkingDirectories()
+                    event.paneId = codexTarget(for: event, directories: directories)
+                }
+                if event.paneId == nil {
+                    event.projectId = nil
+                } else if let cwd = event.meta.cwd, cwd.hasPrefix("/") {
+                    event.projectId = ProjectIdentity.derive(for: cwd)
+                }
+            }
             await ingest(event)
         } catch {
             TrayLog.log("HookDaemon: decode failed: \(error); raw=\(String(data: data, encoding: .utf8) ?? "<binary>")")
         }
+    }
+
+    /// A shared Codex app-server can keep the first client's pane and
+    /// project long after that pane closes. Compare full paths, never just
+    /// project labels. A known session disambiguates splits in the same cwd.
+    private func codexTarget(for event: HookEvent, directories: [String: String]) -> String? {
+        guard let session = event.meta.sessionId, !session.isEmpty else { return nil }
+        guard let cwd = event.meta.cwd, cwd.hasPrefix("/") else { return nil }
+        let matches = directories.filter { $0.value == cwd }
+        let bound = matches.keys.filter { panes[$0]?.lastSessionId == session }
+        if !bound.isEmpty { return bound.count == 1 ? bound.first : nil }
+
+        guard matches.count == 1, let id = matches.keys.first else { return nil }
+        // A late Stop from another conversation must not replace a live
+        // session. New sessions bind on their start or first prompt.
+        if let previous = panes[id], previous.agentKind == .codex, previous.lastSessionId != nil,
+           event.event != .sessionStart && event.event != .userPromptSubmit {
+            return nil
+        }
+        return id
     }
 
     /// 프로그램의 7501 status(hc pane은 herdr-core events, local pane은 pane의 OSC handler). nil = status gone, hooks take over again.

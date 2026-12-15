@@ -303,6 +303,13 @@ the foreground process group of each pane's PTY (`tcgetpgrp` + libproc).
 Once `codex` leaves the foreground (`/exit`, Ctrl-C), the chip resets to
 neutral `INIT` automatically — even though no hook fired.
 
+The shared Codex server can inherit the first terminal's pane ID. For
+these hooks, termy matches the working directory against local panes
+running Codex and uses the session ID to distinguish splits. If several
+panes match and the session is unknown, termy skips the alert. For separate
+sessions in the same directory, use `codex --no-daemon` in each pane on
+CLI versions that support it.
+
 #### Caveat: Codex hooks don't cover every state transition
 
 Claude Code exposes a complete state-tracking surface: `Notification` fires

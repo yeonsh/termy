@@ -34,8 +34,8 @@ enum HookEventKind: String, Codable {
 /// One event as it appears on the socket, line-delimited JSON.
 struct HookEvent: Codable {
     let event: HookEventKind
-    let paneId: String?          // from $TERMY_PANE_ID
-    let projectId: String?       // from $TERMY_PROJECT_ID
+    var paneId: String?          // initially $TERMY_PANE_ID
+    var projectId: String?       // initially $TERMY_PROJECT_ID
     let ts: Double               // unix seconds (sub-second resolution on synthetic events)
     /// Wire label for the source. "claude-code" / "codex" / "antigravity" for
     /// hook-originated events, "termy" for synthetic ones (PtyExit, fg-process
@@ -43,6 +43,7 @@ struct HookEvent: Codable {
     /// inherit the pane's existing kind".
     let agent: String
     let meta: Meta
+    var codexParentHasTTY: Bool?  // absent on older hooks
 
     /// Typed view of `agent`. nil for synthetic events; the daemon should
     /// keep the pane's prior `agentKind` in that case.
@@ -55,6 +56,7 @@ struct HookEvent: Codable {
         case ts
         case agent
         case meta
+        case codexParentHasTTY = "codex_parent_has_tty"
     }
 
     /// Event-specific payload (kept small by `termy-hook`).

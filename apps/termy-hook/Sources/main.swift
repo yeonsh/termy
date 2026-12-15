@@ -204,6 +204,17 @@ var payload: [String: Any] = [
     "meta": meta
 ]
 
+// The hook's own stdio is piped. A terminal-attached parent (e.g.
+// codex --no-daemon) has a pane-scoped environment even when Codex
+// runs with -C or resumes a conversation in a different directory.
+if parsed.agent == "codex" {
+    var info = proc_bsdinfo()
+    let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+    if proc_pidinfo(getppid(), PROC_PIDTBSDINFO, 0, &info, size) == size {
+        payload["codex_parent_has_tty"] = info.pbi_flags & UInt32(PROC_FLAG_CONTROLT) != 0
+    }
+}
+
 guard let line = try? JSONSerialization.data(withJSONObject: payload, options: [.withoutEscapingSlashes]) else {
     exit(0)
 }
